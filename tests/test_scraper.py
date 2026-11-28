@@ -1,6 +1,7 @@
 """Tests for scraper module."""
 
 import pytest
+import requests
 import requests_mock
 from unittest.mock import Mock, patch
 
@@ -56,13 +57,12 @@ class TestWebScraper:
         assert scraper.config is not None
         assert scraper.session is not None
     
-    @requests_mock.Mocker()
-    def test_get_page_success(self, m):
+    def test_get_page_success(self, requests_mock):
         """Test successful page retrieval."""
         test_url = "https://example.com"
         test_content = "<html><body>Test content</body></html>"
         
-        m.get(test_url, text=test_content)
+        requests_mock.get(test_url, text=test_content)
         
         scraper = WebScraper()
         response = scraper.get_page(test_url)
@@ -70,12 +70,11 @@ class TestWebScraper:
         assert response.status_code == 200
         assert response.text == test_content
     
-    @requests_mock.Mocker()
-    def test_get_page_failure(self, m):
+    def test_get_page_failure(self, requests_mock):
         """Test page retrieval failure."""
         test_url = "https://example.com"
         
-        m.get(test_url, status_code=404)
+        requests_mock.get(test_url, status_code=404)
         
         scraper = WebScraper()
         
@@ -113,8 +112,7 @@ class TestWebScraper:
         assert "https://example.com/page2" in links
         assert "https://example.com#section" in links
     
-    @requests_mock.Mocker()
-    def test_scrape_basic(self, m):
+    def test_scrape_basic(self, requests_mock):
         """Test basic scraping functionality."""
         test_url = "https://example.com"
         test_html = '''
@@ -128,7 +126,7 @@ class TestWebScraper:
         </html>
         '''
         
-        m.get(test_url, text=test_html)
+        requests_mock.get(test_url, text=test_html)
         
         scraper = WebScraper()
         result = scraper.scrape(test_url)
@@ -140,8 +138,7 @@ class TestWebScraper:
         assert 'scraped_at' in result
         assert len(result['links']) == 1
     
-    @requests_mock.Mocker()
-    def test_scrape_with_selector(self, m):
+    def test_scrape_with_selector(self, requests_mock):
         """Test scraping with CSS selector."""
         test_url = "https://example.com"
         test_html = '''
@@ -158,7 +155,7 @@ class TestWebScraper:
         </html>
         '''
         
-        m.get(test_url, text=test_html)
+        requests_mock.get(test_url, text=test_html)
         
         scraper = WebScraper()
         result = scraper.scrape(test_url, selector=".content p")
