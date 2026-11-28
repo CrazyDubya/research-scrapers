@@ -399,7 +399,9 @@ class PatentScraper(BaseScraper):
         
         return ' '.join(query_parts) if query_parts else 'patent'
     
-    @uspto_rate_limiter
+    # Note: rate_limit keeps its last-call time in the decorator closure, so this limit
+    # is shared by all PatentScraper instances in the process (class-level), not per instance.
+    @rate_limit(USPTO_RATE_LIMIT)
     def _make_uspto_request(self, endpoint: str, params: Optional[Dict] = None) -> requests.Response:
         """Make rate-limited request to USPTO API."""
         url = f"{USPTO_PATENT_API_URL}{endpoint}"
@@ -410,7 +412,7 @@ class PatentScraper(BaseScraper):
         
         return response
     
-    @google_rate_limiter
+    @rate_limit(GOOGLE_PATENTS_RATE_LIMIT)
     def _make_google_patents_request(self, url: str, params: Optional[Dict] = None) -> requests.Response:
         """Make rate-limited request to Google Patents."""
         logger.debug(f"Making Google Patents request to: {url}")

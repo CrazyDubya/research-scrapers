@@ -57,8 +57,8 @@ class BaseScraper(ABC):
 class WebScraper(BaseScraper):
     """Web scraper using requests and BeautifulSoup."""
     
-    @rate_limit
-    @retry_on_failure
+    @rate_limit()
+    @retry_on_failure()
     def get_page(self, url: str, **kwargs) -> requests.Response:
         """Fetch a web page with rate limiting and retry logic."""
         self.logger.info(f"Fetching: {url}")
@@ -131,7 +131,7 @@ class SeleniumScraper(BaseScraper):
         
         self.driver.set_page_load_timeout(self.config.REQUEST_TIMEOUT)
     
-    @rate_limit
+    @rate_limit()
     def get_page(self, url: str, wait_for_element: Optional[str] = None, timeout: int = 10):
         """Navigate to a page and optionally wait for an element."""
         self.logger.info(f"Navigating to: {url}")
