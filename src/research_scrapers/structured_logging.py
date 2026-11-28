@@ -257,8 +257,9 @@ class StructuredLogger:
     def _log_with_context(self, level: int, message: str, **kwargs):
         """Log message with context."""
         extra = self.context.to_dict()
+        exc_info = kwargs.pop('exc_info', False)
         extra.update(kwargs)
-        self.logger.log(level, message, extra=extra)
+        self.logger.log(level, message, exc_info=exc_info, extra=extra)
     
     def debug(self, message: str, **kwargs):
         """Log debug message."""
