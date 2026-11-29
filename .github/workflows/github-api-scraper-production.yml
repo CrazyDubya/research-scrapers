@@ -211,7 +211,7 @@ jobs:
           echo "run_id=${RUN_ID}" >> $GITHUB_OUTPUT
           
           echo "::notice::Configured scraper execution: ${SCRAPER_MODE} for ${TARGET}"
-      
+                
       - name: Validate configuration
         run: |
           # Validate target format based on scraper mode
@@ -234,7 +234,7 @@ jobs:
           esac
           
           echo "::notice::Configuration validation completed"
-      
+                
       - name: Check GitHub API rate limits
         id: rate_limit
         env:
@@ -265,7 +265,7 @@ jobs:
           fi
           
           echo "::notice::Rate limits - Core: ${CORE_REMAINING}/${CORE_LIMIT}, Search: ${SEARCH_REMAINING}/${SEARCH_LIMIT}"
-      
+                
       - name: Prepare matrix strategy
         id: matrix
         run: |
@@ -294,9 +294,9 @@ jobs:
           echo "targets=${MATRIX_JSON}" >> $GITHUB_OUTPUT
           echo "::notice::Matrix strategy: ${MATRIX_JSON}"
 
-  # ============================================================================
-  # MAIN SCRAPING EXECUTION
-  # ============================================================================
+            # ============================================================================
+            # MAIN SCRAPING EXECUTION
+            # ============================================================================
   scrape:
     name: Execute Scraper
     runs-on: ubuntu-latest
@@ -336,12 +336,12 @@ jobs:
           
           # Install additional production dependencies
           pip install python-dotenv requests-cache
-      
+                
       - name: Create output directories
         run: |
           mkdir -p output logs cache artifacts temp
           chmod 755 output logs cache artifacts temp
-      
+                
       - name: Configure environment
         env:
           DEBUG_MODE: ${{ needs.setup.outputs.debug_mode }}
@@ -359,7 +359,7 @@ jobs:
           echo "RUN_ID=${{ needs.setup.outputs.run_id }}" >> $GITHUB_ENV
           echo "SCRAPER_MODE=${{ needs.setup.outputs.scraper_mode }}" >> $GITHUB_ENV
           echo "OUTPUT_FORMAT=${{ needs.setup.outputs.output_format }}" >> $GITHUB_ENV
-      
+                
       - name: Execute GitHub API Scraper
         id: scraper
         env:
@@ -443,19 +443,19 @@ jobs:
             if [ "${OUTPUT_FORMAT}" == "csv" ] || [ "${OUTPUT_FORMAT}" == "both" ]; then
               echo "Converting to CSV format..."
               python -c "
-import json
-import csv
-import sys
-from pathlib import Path
+          import json
+          import csv
+          import sys
+          from pathlib import Path
 
-try:
-    with open('${JSON_OUTPUT}', 'r') as f:
-        data = json.load(f)
-    
-    # Flatten the JSON for CSV
-    def flatten_dict(d, parent_key='', sep='_'):
-        items = []
-        for k, v in d.items():
+          try:
+              with open('${JSON_OUTPUT}', 'r') as f:
+                  data = json.load(f)
+              
+              # Flatten the JSON for CSV
+              def flatten_dict(d, parent_key='', sep='_'):
+                  items = []
+                  for k, v in d.items():
             new_key = f'{parent_key}{sep}{k}' if parent_key else k
             if isinstance(v, dict):
                 items.extend(flatten_dict(v, new_key, sep=sep).items())
@@ -467,21 +467,21 @@ try:
                     items.append((new_key, str(v)))
             else:
                 items.append((new_key, v))
-        return dict(items)
-    
-    flattened = flatten_dict(data)
-    
-    with open('${CSV_OUTPUT}', 'w', newline='', encoding='utf-8') as f:
-        writer = csv.writer(f)
-        writer.writerow(['field', 'value'])
-        for key, value in flattened.items():
+                  return dict(items)
+              
+              flattened = flatten_dict(data)
+              
+              with open('${CSV_OUTPUT}', 'w', newline='', encoding='utf-8') as f:
+                  writer = csv.writer(f)
+                  writer.writerow(['field', 'value'])
+                  for key, value in flattened.items():
             writer.writerow([key, value])
-    
-    print(f'CSV output saved to ${CSV_OUTPUT}')
-except Exception as e:
-    print(f'Error converting to CSV: {e}')
-    sys.exit(1)
-"
+              
+              print(f'CSV output saved to ${CSV_OUTPUT}')
+          except Exception as e:
+              print(f'Error converting to CSV: {e}')
+              sys.exit(1)
+          "
               if [ $? -eq 0 ]; then
                 echo "csv_output=${CSV_OUTPUT}" >> $GITHUB_OUTPUT
               fi
@@ -495,7 +495,7 @@ except Exception as e:
           fi
           
           echo "::endgroup::"
-      
+                
       - name: Validate and analyze output
         if: steps.scraper.outputs.status == 'success'
         id: analysis
@@ -507,25 +507,25 @@ except Exception as e:
             if python -m json.tool "${JSON_FILE}" > /dev/null 2>&1; then
               FILE_SIZE=$(stat -f%z "${JSON_FILE}" 2>/dev/null || stat -c%s "${JSON_FILE}")
               RECORD_COUNT=$(python -c "
-import json
-try:
-    with open('${JSON_FILE}', 'r') as f:
-        data = json.load(f)
-    
-    # Count records based on scraper mode
-    if 'metadata' in data:
-        print('1')  # Single repository
-    elif 'repositories' in data:
-        print(len(data['repositories']))
-    elif 'issues' in data:
-        print(len(data['issues']))
-    elif isinstance(data, list):
-        print(len(data))
-    else:
-        print('1')
-except:
-    print('0')
-")
+          import json
+          try:
+              with open('${JSON_FILE}', 'r') as f:
+                  data = json.load(f)
+              
+              # Count records based on scraper mode
+              if 'metadata' in data:
+                  print('1')  # Single repository
+              elif 'repositories' in data:
+                  print(len(data['repositories']))
+              elif 'issues' in data:
+                  print(len(data['issues']))
+              elif isinstance(data, list):
+                  print(len(data))
+              else:
+                  print('1')
+          except:
+              print('0')
+          ")
               
               echo "file_size=${FILE_SIZE}" >> $GITHUB_OUTPUT
               echo "record_count=${RECORD_COUNT}" >> $GITHUB_OUTPUT
@@ -539,45 +539,45 @@ except:
             echo "::error::Output file ${JSON_FILE} not found"
             exit 1
           fi
-      
+                
       - name: Generate metadata
         if: steps.scraper.outputs.status == 'success'
         run: |
           METADATA_FILE="output/metadata_${{ matrix.target }}_${{ needs.setup.outputs.run_id }}.json"
           
           cat > "${METADATA_FILE}" <<EOF
-{
-  "scraping_info": {
-    "run_id": "${{ needs.setup.outputs.run_id }}",
-    "target": "${{ matrix.target }}",
-    "scraper_mode": "${{ needs.setup.outputs.scraper_mode }}",
-    "execution_time": "$(date -u +"%Y-%m-%d %H:%M:%S UTC")",
-    "workflow_run": "${{ github.run_id }}",
-    "repository": "${{ github.repository }}",
-    "commit_sha": "${{ github.sha }}",
-    "actor": "${{ github.actor }}",
-    "event_name": "${{ github.event_name }}"
-  },
-  "output_info": {
-    "json_file": "${{ steps.scraper.outputs.json_output }}",
-    "csv_file": "${{ steps.scraper.outputs.csv_output || 'null' }}",
-    "log_file": "${{ steps.scraper.outputs.log_file }}",
-    "file_size_bytes": ${{ steps.analysis.outputs.file_size || 0 }},
-    "record_count": ${{ steps.analysis.outputs.record_count || 0 }}
-  },
-  "configuration": {
-    "include_commits": ${{ needs.setup.outputs.include_commits }},
-    "include_issues": ${{ needs.setup.outputs.include_issues }},
-    "include_pull_requests": ${{ needs.setup.outputs.include_pull_requests }},
-    "max_items": ${{ needs.setup.outputs.max_items }},
-    "output_format": "${{ needs.setup.outputs.output_format }}",
-    "debug_mode": ${{ needs.setup.outputs.debug_mode }}
-  }
-}
-EOF
+          {
+            "scraping_info": {
+              "run_id": "${{ needs.setup.outputs.run_id }}",
+              "target": "${{ matrix.target }}",
+              "scraper_mode": "${{ needs.setup.outputs.scraper_mode }}",
+              "execution_time": "$(date -u +"%Y-%m-%d %H:%M:%S UTC")",
+              "workflow_run": "${{ github.run_id }}",
+              "repository": "${{ github.repository }}",
+              "commit_sha": "${{ github.sha }}",
+              "actor": "${{ github.actor }}",
+              "event_name": "${{ github.event_name }}"
+            },
+            "output_info": {
+              "json_file": "${{ steps.scraper.outputs.json_output }}",
+              "csv_file": "${{ steps.scraper.outputs.csv_output || 'null' }}",
+              "log_file": "${{ steps.scraper.outputs.log_file }}",
+              "file_size_bytes": ${{ steps.analysis.outputs.file_size || 0 }},
+              "record_count": ${{ steps.analysis.outputs.record_count || 0 }}
+            },
+            "configuration": {
+              "include_commits": ${{ needs.setup.outputs.include_commits }},
+              "include_issues": ${{ needs.setup.outputs.include_issues }},
+              "include_pull_requests": ${{ needs.setup.outputs.include_pull_requests }},
+              "max_items": ${{ needs.setup.outputs.max_items }},
+              "output_format": "${{ needs.setup.outputs.output_format }}",
+              "debug_mode": ${{ needs.setup.outputs.debug_mode }}
+            }
+          }
+          EOF
           
           echo "::notice::Metadata generated: ${METADATA_FILE}"
-      
+                
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         if: always()
@@ -618,9 +618,9 @@ EOF
           echo "- **Run ID**: `${{ needs.setup.outputs.run_id }}`" >> $GITHUB_STEP_SUMMARY
           echo "- **Timestamp**: $(date -u +"%Y-%m-%d %H:%M:%S UTC")" >> $GITHUB_STEP_SUMMARY
 
-  # ============================================================================
-  # POST-PROCESSING AND AGGREGATION
-  # ============================================================================
+            # ============================================================================
+            # POST-PROCESSING AND AGGREGATION
+            # ============================================================================
   aggregate:
     name: Aggregate Results
     runs-on: ubuntu-latest
@@ -660,31 +660,31 @@ EOF
           AGGREGATED_FILE="aggregated/all_results_${{ needs.setup.outputs.run_id }}.json"
           
           python3 <<EOF
-import json
-import os
-from pathlib import Path
-from datetime import datetime
+          import json
+          import os
+          from pathlib import Path
+          from datetime import datetime
 
-results = {
-    "aggregation_info": {
-        "run_id": "${{ needs.setup.outputs.run_id }}",
-        "scraper_mode": "${{ needs.setup.outputs.scraper_mode }}",
-        "aggregated_at": datetime.utcnow().isoformat() + "Z",
-        "workflow_run": "${{ github.run_id }}",
-        "total_files": 0,
-        "successful_scrapes": 0,
-        "failed_scrapes": 0
-    },
-    "results": []
-}
+          results = {
+              "aggregation_info": {
+                  "run_id": "${{ needs.setup.outputs.run_id }}",
+                  "scraper_mode": "${{ needs.setup.outputs.scraper_mode }}",
+                  "aggregated_at": datetime.utcnow().isoformat() + "Z",
+                  "workflow_run": "${{ github.run_id }}",
+                  "total_files": 0,
+                  "successful_scrapes": 0,
+                  "failed_scrapes": 0
+              },
+              "results": []
+          }
 
-artifacts_dir = Path("artifacts")
-if artifacts_dir.exists():
-    for json_file in artifacts_dir.glob("**/*.json"):
-        if json_file.name.startswith("metadata_"):
+          artifacts_dir = Path("artifacts")
+          if artifacts_dir.exists():
+              for json_file in artifacts_dir.glob("**/*.json"):
+                  if json_file.name.startswith("metadata_"):
             continue  # Skip metadata files
-        
-        try:
+                  
+                  try:
             with open(json_file, 'r', encoding='utf-8') as f:
                 data = json.load(f)
             
@@ -694,51 +694,51 @@ if artifacts_dir.exists():
             })
             results["aggregation_info"]["successful_scrapes"] += 1
             
-        except Exception as e:
+                  except Exception as e:
             print(f"Error processing {json_file}: {e}")
             results["aggregation_info"]["failed_scrapes"] += 1
-        
-        results["aggregation_info"]["total_files"] += 1
+                  
+                  results["aggregation_info"]["total_files"] += 1
 
-# Save aggregated results
-with open("${AGGREGATED_FILE}", 'w', encoding='utf-8') as f:
-    json.dump(results, f, indent=2, ensure_ascii=False)
+          # Save aggregated results
+          with open("${AGGREGATED_FILE}", 'w', encoding='utf-8') as f:
+              json.dump(results, f, indent=2, ensure_ascii=False)
 
-print(f"Aggregated {results['aggregation_info']['successful_scrapes']} successful results")
-print(f"Failed to process {results['aggregation_info']['failed_scrapes']} files")
-EOF
+          print(f"Aggregated {results['aggregation_info']['successful_scrapes']} successful results")
+          print(f"Failed to process {results['aggregation_info']['failed_scrapes']} files")
+          EOF
           
           echo "aggregated_file=${AGGREGATED_FILE}" >> $GITHUB_OUTPUT
           echo "::notice::Results aggregated into ${AGGREGATED_FILE}"
           echo "::endgroup::"
-      
+                
       - name: Generate summary report
         run: |
           REPORT_FILE="aggregated/summary_report_${{ needs.setup.outputs.run_id }}.md"
           
           cat > "${REPORT_FILE}" <<EOF
-# GitHub API Scraper Summary Report
+          # GitHub API Scraper Summary Report
 
-**Run ID**: `${{ needs.setup.outputs.run_id }}`  
-**Execution Time**: $(date -u +"%Y-%m-%d %H:%M:%S UTC")  
-**Workflow**: [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})  
-**Repository**: ${{ github.repository }}  
-**Triggered by**: ${{ github.actor }}  
+          **Run ID**: `${{ needs.setup.outputs.run_id }}`  
+          **Execution Time**: $(date -u +"%Y-%m-%d %H:%M:%S UTC")  
+          **Workflow**: [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})  
+          **Repository**: ${{ github.repository }}  
+          **Triggered by**: ${{ github.actor }}  
 
-## Configuration
+          ## Configuration
 
-- **Scraper Mode**: `${{ needs.setup.outputs.scraper_mode }}`
-- **Targets**: `${{ needs.setup.outputs.target }}`
-- **Output Format**: `${{ needs.setup.outputs.output_format }}`
-- **Include Commits**: ${{ needs.setup.outputs.include_commits }}
-- **Include Issues**: ${{ needs.setup.outputs.include_issues }}
-- **Include Pull Requests**: ${{ needs.setup.outputs.include_pull_requests }}
-- **Max Items**: ${{ needs.setup.outputs.max_items }}
-- **Parallel Execution**: ${{ needs.setup.outputs.parallel_execution }}
+          - **Scraper Mode**: `${{ needs.setup.outputs.scraper_mode }}`
+          - **Targets**: `${{ needs.setup.outputs.target }}`
+          - **Output Format**: `${{ needs.setup.outputs.output_format }}`
+          - **Include Commits**: ${{ needs.setup.outputs.include_commits }}
+          - **Include Issues**: ${{ needs.setup.outputs.include_issues }}
+          - **Include Pull Requests**: ${{ needs.setup.outputs.include_pull_requests }}
+          - **Max Items**: ${{ needs.setup.outputs.max_items }}
+          - **Parallel Execution**: ${{ needs.setup.outputs.parallel_execution }}
 
-## Results
+          ## Results
 
-EOF
+          EOF
           
           # Add job results to report
           echo "| Target | Status | Output Files |" >> "${REPORT_FILE}"
@@ -749,7 +749,7 @@ EOF
           echo "| Results will be populated based on job outcomes | - | - |" >> "${REPORT_FILE}"
           
           echo "::notice::Summary report generated: ${REPORT_FILE}"
-      
+                
       - name: Upload aggregated results
         uses: actions/upload-artifact@v4
         with:
@@ -792,7 +792,7 @@ EOF
             echo "status_text=Failed" >> $GITHUB_OUTPUT
             echo "status_color=danger" >> $GITHUB_OUTPUT
           fi
-      
+                
       - name: Send email notification
         if: needs.setup.outputs.notification_email != ''
         continue-on-error: true
@@ -929,7 +929,7 @@ EOF
               body: body,
               labels: ['bug', 'scraper-failure', 'automated']
             });
-      
+                  
       - name: Update job summary
         if: always()
         run: |
