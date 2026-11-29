@@ -174,11 +174,11 @@ jobs:
               with urllib.request.urlopen(req, timeout=10) as response:
                   result = json.loads(response.read().decode('utf-8'))
                   if result.get('data', {}).get('issueUpdate', {}).get('success'):
-            print(f"✅ Linear task {task_id} updated successfully")
+                      print(f"✅ Linear task {task_id} updated successfully")
                   else:
-            error_msg = result.get('errors', [{}])[0].get('message', 'Unknown error')
-            print(f"⚠️ Failed to update Linear task: {error_msg}")
-            sys.exit(1)
+                      error_msg = result.get('errors', [{}])[0].get('message', 'Unknown error')
+                      print(f"⚠️ Failed to update Linear task: {error_msg}")
+                      sys.exit(1)
           except urllib.error.HTTPError as e:
               print(f"⚠️ HTTP Error updating Linear task: {e.code} - {e.reason}")
               sys.exit(1)
