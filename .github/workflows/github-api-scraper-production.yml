@@ -902,9 +902,11 @@ jobs:
         if: needs.setup.outputs.slack_webhook != ''
         continue-on-error: true
         uses: 8398a7/action-slack@v3
+        env:
+          # action-slack reads the webhook from this env var; it has no webhook_url input
+          SLACK_WEBHOOK_URL: ${{ needs.setup.outputs.slack_webhook || secrets.SLACK_WEBHOOK_URL }}
         with:
           status: custom
-          webhook_url: ${{ needs.setup.outputs.slack_webhook || secrets.SLACK_WEBHOOK_URL }}
           custom_payload: |
             {
               "attachments": [
