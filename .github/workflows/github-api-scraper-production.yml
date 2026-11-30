@@ -1,9 +1,7 @@
 name: GitHub API Scraper - Production
 
 on:
-  # Scheduled execution - daily at 2 AM UTC
-  schedule:
-    - cron: '0 2 * * *'
+  # Nightly schedule removed in PR #57 follow-up: re-enable deliberately once workflow is verified.
   
   # Manual execution with extensive configuration options
   workflow_dispatch:
@@ -146,22 +144,47 @@ jobs:
       
       - name: Configure execution parameters
         id: config
+        env:
+          PL_SCRAPER_MODE: ${{ github.event.client_payload.scraper_mode }}
+          PL_TARGET: ${{ github.event.client_payload.target }}
+          PL_OUTPUT_FORMAT: ${{ github.event.client_payload.output_format }}
+          PL_INCLUDE_COMMITS: ${{ github.event.client_payload.include_commits }}
+          PL_INCLUDE_ISSUES: ${{ github.event.client_payload.include_issues }}
+          PL_INCLUDE_PULL_REQUESTS: ${{ github.event.client_payload.include_pull_requests }}
+          PL_MAX_ITEMS: ${{ github.event.client_payload.max_items }}
+          PL_PARALLEL_EXECUTION: ${{ github.event.client_payload.parallel_execution }}
+          PL_NOTIFICATION_EMAIL: ${{ github.event.client_payload.notification_email }}
+          PL_SLACK_WEBHOOK: ${{ github.event.client_payload.slack_webhook }}
+          PL_ARTIFACT_RETENTION_DAYS: ${{ github.event.client_payload.artifact_retention_days }}
+          PL_DEBUG_MODE: ${{ github.event.client_payload.debug_mode }}
+          IN_SCRAPER_MODE: ${{ github.event.inputs.scraper_mode }}
+          IN_TARGET: ${{ github.event.inputs.target }}
+          IN_OUTPUT_FORMAT: ${{ github.event.inputs.output_format }}
+          IN_INCLUDE_COMMITS: ${{ github.event.inputs.include_commits }}
+          IN_INCLUDE_ISSUES: ${{ github.event.inputs.include_issues }}
+          IN_INCLUDE_PULL_REQUESTS: ${{ github.event.inputs.include_pull_requests }}
+          IN_MAX_ITEMS: ${{ github.event.inputs.max_items }}
+          IN_PARALLEL_EXECUTION: ${{ github.event.inputs.parallel_execution }}
+          IN_NOTIFICATION_EMAIL: ${{ github.event.inputs.notification_email }}
+          IN_SLACK_WEBHOOK: ${{ github.event.inputs.slack_webhook }}
+          IN_ARTIFACT_RETENTION_DAYS: ${{ github.event.inputs.artifact_retention_days }}
+          IN_DEBUG_MODE: ${{ github.event.inputs.debug_mode }}
         run: |
           # Handle different trigger types
           if [ "${{ github.event_name }}" == "repository_dispatch" ]; then
             # Extract from repository_dispatch payload
-            SCRAPER_MODE="${{ github.event.client_payload.scraper_mode || 'repository' }}"
-            TARGET="${{ github.event.client_payload.target || 'microsoft/vscode' }}"
-            OUTPUT_FORMAT="${{ github.event.client_payload.output_format || 'json' }}"
-            INCLUDE_COMMITS="${{ github.event.client_payload.include_commits || 'false' }}"
-            INCLUDE_ISSUES="${{ github.event.client_payload.include_issues || 'false' }}"
-            INCLUDE_PRS="${{ github.event.client_payload.include_pull_requests || 'false' }}"
-            MAX_ITEMS="${{ github.event.client_payload.max_items || '100' }}"
-            PARALLEL_EXEC="${{ github.event.client_payload.parallel_execution || 'true' }}"
-            NOTIFICATION_EMAIL="${{ github.event.client_payload.notification_email || '' }}"
-            SLACK_WEBHOOK="${{ github.event.client_payload.slack_webhook || '' }}"
-            RETENTION_DAYS="${{ github.event.client_payload.artifact_retention_days || '30' }}"
-            DEBUG_MODE="${{ github.event.client_payload.debug_mode || 'false' }}"
+            SCRAPER_MODE="${PL_SCRAPER_MODE:-repository}"
+            TARGET="${PL_TARGET:-microsoft/vscode}"
+            OUTPUT_FORMAT="${PL_OUTPUT_FORMAT:-json}"
+            INCLUDE_COMMITS="${PL_INCLUDE_COMMITS:-false}"
+            INCLUDE_ISSUES="${PL_INCLUDE_ISSUES:-false}"
+            INCLUDE_PRS="${PL_INCLUDE_PULL_REQUESTS:-false}"
+            MAX_ITEMS="${PL_MAX_ITEMS:-100}"
+            PARALLEL_EXEC="${PL_PARALLEL_EXECUTION:-true}"
+            NOTIFICATION_EMAIL="${PL_NOTIFICATION_EMAIL:-}"
+            SLACK_WEBHOOK="${PL_SLACK_WEBHOOK:-}"
+            RETENTION_DAYS="${PL_ARTIFACT_RETENTION_DAYS:-30}"
+            DEBUG_MODE="${PL_DEBUG_MODE:-false}"
           elif [ "${{ github.event_name }}" == "schedule" ]; then
             # Default scheduled execution
             SCRAPER_MODE="comprehensive"
@@ -178,19 +201,24 @@ jobs:
             DEBUG_MODE="false"
           else
             # Manual workflow_dispatch
-            SCRAPER_MODE="${{ github.event.inputs.scraper_mode || 'repository' }}"
-            TARGET="${{ github.event.inputs.target || 'microsoft/vscode' }}"
-            OUTPUT_FORMAT="${{ github.event.inputs.output_format || 'json' }}"
-            INCLUDE_COMMITS="${{ github.event.inputs.include_commits || 'false' }}"
-            INCLUDE_ISSUES="${{ github.event.inputs.include_issues || 'false' }}"
-            INCLUDE_PRS="${{ github.event.inputs.include_pull_requests || 'false' }}"
-            MAX_ITEMS="${{ github.event.inputs.max_items || '100' }}"
-            PARALLEL_EXEC="${{ github.event.inputs.parallel_execution || 'true' }}"
-            NOTIFICATION_EMAIL="${{ github.event.inputs.notification_email || '' }}"
-            SLACK_WEBHOOK="${{ github.event.inputs.slack_webhook || '' }}"
-            RETENTION_DAYS="${{ github.event.inputs.artifact_retention_days || '30' }}"
-            DEBUG_MODE="${{ github.event.inputs.debug_mode || 'false' }}"
+            SCRAPER_MODE="${IN_SCRAPER_MODE:-repository}"
+            TARGET="${IN_TARGET:-microsoft/vscode}"
+            OUTPUT_FORMAT="${IN_OUTPUT_FORMAT:-json}"
+            INCLUDE_COMMITS="${IN_INCLUDE_COMMITS:-false}"
+            INCLUDE_ISSUES="${IN_INCLUDE_ISSUES:-false}"
+            INCLUDE_PRS="${IN_INCLUDE_PULL_REQUESTS:-false}"
+            MAX_ITEMS="${IN_MAX_ITEMS:-100}"
+            PARALLEL_EXEC="${IN_PARALLEL_EXECUTION:-true}"
+            NOTIFICATION_EMAIL="${IN_NOTIFICATION_EMAIL:-}"
+            SLACK_WEBHOOK="${IN_SLACK_WEBHOOK:-}"
+            RETENTION_DAYS="${IN_ARTIFACT_RETENTION_DAYS:-30}"
+            DEBUG_MODE="${IN_DEBUG_MODE:-false}"
           fi
+          
+          # Strip CR/LF so values cannot add extra lines to $GITHUB_OUTPUT / $GITHUB_ENV
+          for _v in SCRAPER_MODE TARGET OUTPUT_FORMAT INCLUDE_COMMITS INCLUDE_ISSUES INCLUDE_PRS MAX_ITEMS PARALLEL_EXEC NOTIFICATION_EMAIL SLACK_WEBHOOK RETENTION_DAYS DEBUG_MODE; do
+            printf -v "$_v" '%s' "$(printf '%s' "${!_v}" | tr -d '\r\n')"
+          done
           
           # Generate unique run ID
           RUN_ID="scraper-$(date +%Y%m%d-%H%M%S)-${{ github.run_number }}"
@@ -211,12 +239,15 @@ jobs:
           echo "run_id=${RUN_ID}" >> $GITHUB_OUTPUT
           
           echo "::notice::Configured scraper execution: ${SCRAPER_MODE} for ${TARGET}"
-      
+                
       - name: Validate configuration
+        env:
+          CONFIG_OUT_TARGET: ${{ steps.config.outputs.target }}
+          CONFIG_OUT_SCRAPER_MODE: ${{ steps.config.outputs.scraper_mode }}
         run: |
           # Validate target format based on scraper mode
-          TARGET="${{ steps.config.outputs.target }}"
-          MODE="${{ steps.config.outputs.scraper_mode }}"
+          TARGET="${CONFIG_OUT_TARGET}"
+          MODE="${CONFIG_OUT_SCRAPER_MODE}"
           
           case "${MODE}" in
             "repository"|"issues"|"pull_requests")
@@ -234,7 +265,7 @@ jobs:
           esac
           
           echo "::notice::Configuration validation completed"
-      
+                
       - name: Check GitHub API rate limits
         id: rate_limit
         env:
@@ -265,13 +296,17 @@ jobs:
           fi
           
           echo "::notice::Rate limits - Core: ${CORE_REMAINING}/${CORE_LIMIT}, Search: ${SEARCH_REMAINING}/${SEARCH_LIMIT}"
-      
+                
       - name: Prepare matrix strategy
         id: matrix
+        env:
+          CONFIG_OUT_TARGET: ${{ steps.config.outputs.target }}
+          CONFIG_OUT_SCRAPER_MODE: ${{ steps.config.outputs.scraper_mode }}
+          CONFIG_OUT_PARALLEL_EXECUTION: ${{ steps.config.outputs.parallel_execution }}
         run: |
-          TARGET="${{ steps.config.outputs.target }}"
-          MODE="${{ steps.config.outputs.scraper_mode }}"
-          PARALLEL="${{ steps.config.outputs.parallel_execution }}"
+          TARGET="${CONFIG_OUT_TARGET}"
+          MODE="${CONFIG_OUT_SCRAPER_MODE}"
+          PARALLEL="${CONFIG_OUT_PARALLEL_EXECUTION}"
           
           # Create matrix targets based on mode and parallel execution
           if [ "${PARALLEL}" == "true" ] && [[ "${TARGET}" =~ , ]]; then
@@ -294,9 +329,9 @@ jobs:
           echo "targets=${MATRIX_JSON}" >> $GITHUB_OUTPUT
           echo "::notice::Matrix strategy: ${MATRIX_JSON}"
 
-  # ============================================================================
-  # MAIN SCRAPING EXECUTION
-  # ============================================================================
+            # ============================================================================
+            # MAIN SCRAPING EXECUTION
+            # ============================================================================
   scrape:
     name: Execute Scraper
     runs-on: ubuntu-latest
@@ -336,14 +371,16 @@ jobs:
           
           # Install additional production dependencies
           pip install python-dotenv requests-cache
-      
+                
       - name: Create output directories
         run: |
           mkdir -p output logs cache artifacts temp
           chmod 755 output logs cache artifacts temp
-      
+                
       - name: Configure environment
         env:
+          SETUP_SCRAPER_MODE: ${{ needs.setup.outputs.scraper_mode }}
+          SETUP_OUTPUT_FORMAT: ${{ needs.setup.outputs.output_format }}
           DEBUG_MODE: ${{ needs.setup.outputs.debug_mode }}
         run: |
           # Set log level based on debug mode
@@ -357,9 +394,9 @@ jobs:
           
           # Set other environment variables
           echo "RUN_ID=${{ needs.setup.outputs.run_id }}" >> $GITHUB_ENV
-          echo "SCRAPER_MODE=${{ needs.setup.outputs.scraper_mode }}" >> $GITHUB_ENV
-          echo "OUTPUT_FORMAT=${{ needs.setup.outputs.output_format }}" >> $GITHUB_ENV
-      
+          echo "SCRAPER_MODE=${SETUP_SCRAPER_MODE}" >> $GITHUB_ENV
+          echo "OUTPUT_FORMAT=${SETUP_OUTPUT_FORMAT}" >> $GITHUB_ENV
+                
       - name: Execute GitHub API Scraper
         id: scraper
         env:
@@ -443,45 +480,45 @@ jobs:
             if [ "${OUTPUT_FORMAT}" == "csv" ] || [ "${OUTPUT_FORMAT}" == "both" ]; then
               echo "Converting to CSV format..."
               python -c "
-import json
-import csv
-import sys
-from pathlib import Path
+          import json
+          import csv
+          import sys
+          from pathlib import Path
 
-try:
-    with open('${JSON_OUTPUT}', 'r') as f:
-        data = json.load(f)
-    
-    # Flatten the JSON for CSV
-    def flatten_dict(d, parent_key='', sep='_'):
-        items = []
-        for k, v in d.items():
-            new_key = f'{parent_key}{sep}{k}' if parent_key else k
-            if isinstance(v, dict):
-                items.extend(flatten_dict(v, new_key, sep=sep).items())
-            elif isinstance(v, list):
-                if v and isinstance(v[0], dict):
-                    for i, item in enumerate(v[:10]):  # Limit to first 10 items
-                        items.extend(flatten_dict(item, f'{new_key}_{i}', sep=sep).items())
-                else:
-                    items.append((new_key, str(v)))
-            else:
-                items.append((new_key, v))
-        return dict(items)
-    
-    flattened = flatten_dict(data)
-    
-    with open('${CSV_OUTPUT}', 'w', newline='', encoding='utf-8') as f:
-        writer = csv.writer(f)
-        writer.writerow(['field', 'value'])
-        for key, value in flattened.items():
-            writer.writerow([key, value])
-    
-    print(f'CSV output saved to ${CSV_OUTPUT}')
-except Exception as e:
-    print(f'Error converting to CSV: {e}')
-    sys.exit(1)
-"
+          try:
+              with open('${JSON_OUTPUT}', 'r') as f:
+                  data = json.load(f)
+              
+              # Flatten the JSON for CSV
+              def flatten_dict(d, parent_key='', sep='_'):
+                  items = []
+                  for k, v in d.items():
+                      new_key = f'{parent_key}{sep}{k}' if parent_key else k
+                      if isinstance(v, dict):
+                          items.extend(flatten_dict(v, new_key, sep=sep).items())
+                      elif isinstance(v, list):
+                          if v and isinstance(v[0], dict):
+                              for i, item in enumerate(v[:10]):  # Limit to first 10 items
+                                  items.extend(flatten_dict(item, f'{new_key}_{i}', sep=sep).items())
+                          else:
+                              items.append((new_key, str(v)))
+                      else:
+                          items.append((new_key, v))
+                  return dict(items)
+              
+              flattened = flatten_dict(data)
+              
+              with open('${CSV_OUTPUT}', 'w', newline='', encoding='utf-8') as f:
+                  writer = csv.writer(f)
+                  writer.writerow(['field', 'value'])
+                  for key, value in flattened.items():
+                      writer.writerow([key, value])
+              
+              print(f'CSV output saved to ${CSV_OUTPUT}')
+          except Exception as e:
+              print(f'Error converting to CSV: {e}')
+              sys.exit(1)
+          "
               if [ $? -eq 0 ]; then
                 echo "csv_output=${CSV_OUTPUT}" >> $GITHUB_OUTPUT
               fi
@@ -495,37 +532,39 @@ except Exception as e:
           fi
           
           echo "::endgroup::"
-      
+                
       - name: Validate and analyze output
         if: steps.scraper.outputs.status == 'success'
         id: analysis
+        env:
+          SCRAPER_OUT_JSON_OUTPUT: ${{ steps.scraper.outputs.json_output }}
         run: |
-          JSON_FILE="${{ steps.scraper.outputs.json_output }}"
+          JSON_FILE="${SCRAPER_OUT_JSON_OUTPUT}"
           
           if [ -f "${JSON_FILE}" ]; then
             # Validate JSON structure
             if python -m json.tool "${JSON_FILE}" > /dev/null 2>&1; then
               FILE_SIZE=$(stat -f%z "${JSON_FILE}" 2>/dev/null || stat -c%s "${JSON_FILE}")
               RECORD_COUNT=$(python -c "
-import json
-try:
-    with open('${JSON_FILE}', 'r') as f:
-        data = json.load(f)
-    
-    # Count records based on scraper mode
-    if 'metadata' in data:
-        print('1')  # Single repository
-    elif 'repositories' in data:
-        print(len(data['repositories']))
-    elif 'issues' in data:
-        print(len(data['issues']))
-    elif isinstance(data, list):
-        print(len(data))
-    else:
-        print('1')
-except:
-    print('0')
-")
+          import json
+          try:
+              with open('${JSON_FILE}', 'r') as f:
+                  data = json.load(f)
+              
+              # Count records based on scraper mode
+              if 'metadata' in data:
+                  print('1')  # Single repository
+              elif 'repositories' in data:
+                  print(len(data['repositories']))
+              elif 'issues' in data:
+                  print(len(data['issues']))
+              elif isinstance(data, list):
+                  print(len(data))
+              else:
+                  print('1')
+          except:
+              print('0')
+          ")
               
               echo "file_size=${FILE_SIZE}" >> $GITHUB_OUTPUT
               echo "record_count=${RECORD_COUNT}" >> $GITHUB_OUTPUT
@@ -539,45 +578,57 @@ except:
             echo "::error::Output file ${JSON_FILE} not found"
             exit 1
           fi
-      
+                
       - name: Generate metadata
         if: steps.scraper.outputs.status == 'success'
+        env:
+          MATRIX_TARGET: ${{ matrix.target }}
+          SETUP_SCRAPER_MODE: ${{ needs.setup.outputs.scraper_mode }}
+          SCRAPER_OUT_JSON_OUTPUT: ${{ steps.scraper.outputs.json_output }}
+          SCRAPER_OUT_CSV_OUTPUT: ${{ steps.scraper.outputs.csv_output }}
+          SCRAPER_OUT_LOG_FILE: ${{ steps.scraper.outputs.log_file }}
+          SETUP_INCLUDE_COMMITS: ${{ needs.setup.outputs.include_commits }}
+          SETUP_INCLUDE_ISSUES: ${{ needs.setup.outputs.include_issues }}
+          SETUP_INCLUDE_PULL_REQUESTS: ${{ needs.setup.outputs.include_pull_requests }}
+          SETUP_MAX_ITEMS: ${{ needs.setup.outputs.max_items }}
+          SETUP_OUTPUT_FORMAT: ${{ needs.setup.outputs.output_format }}
+          SETUP_DEBUG_MODE: ${{ needs.setup.outputs.debug_mode }}
         run: |
-          METADATA_FILE="output/metadata_${{ matrix.target }}_${{ needs.setup.outputs.run_id }}.json"
+          METADATA_FILE="output/metadata_${MATRIX_TARGET}_${{ needs.setup.outputs.run_id }}.json"
           
           cat > "${METADATA_FILE}" <<EOF
-{
-  "scraping_info": {
-    "run_id": "${{ needs.setup.outputs.run_id }}",
-    "target": "${{ matrix.target }}",
-    "scraper_mode": "${{ needs.setup.outputs.scraper_mode }}",
-    "execution_time": "$(date -u +"%Y-%m-%d %H:%M:%S UTC")",
-    "workflow_run": "${{ github.run_id }}",
-    "repository": "${{ github.repository }}",
-    "commit_sha": "${{ github.sha }}",
-    "actor": "${{ github.actor }}",
-    "event_name": "${{ github.event_name }}"
-  },
-  "output_info": {
-    "json_file": "${{ steps.scraper.outputs.json_output }}",
-    "csv_file": "${{ steps.scraper.outputs.csv_output || 'null' }}",
-    "log_file": "${{ steps.scraper.outputs.log_file }}",
-    "file_size_bytes": ${{ steps.analysis.outputs.file_size || 0 }},
-    "record_count": ${{ steps.analysis.outputs.record_count || 0 }}
-  },
-  "configuration": {
-    "include_commits": ${{ needs.setup.outputs.include_commits }},
-    "include_issues": ${{ needs.setup.outputs.include_issues }},
-    "include_pull_requests": ${{ needs.setup.outputs.include_pull_requests }},
-    "max_items": ${{ needs.setup.outputs.max_items }},
-    "output_format": "${{ needs.setup.outputs.output_format }}",
-    "debug_mode": ${{ needs.setup.outputs.debug_mode }}
-  }
-}
-EOF
+          {
+            "scraping_info": {
+              "run_id": "${{ needs.setup.outputs.run_id }}",
+              "target": "${MATRIX_TARGET}",
+              "scraper_mode": "${SETUP_SCRAPER_MODE}",
+              "execution_time": "$(date -u +"%Y-%m-%d %H:%M:%S UTC")",
+              "workflow_run": "${{ github.run_id }}",
+              "repository": "${{ github.repository }}",
+              "commit_sha": "${{ github.sha }}",
+              "actor": "${{ github.actor }}",
+              "event_name": "${{ github.event_name }}"
+            },
+            "output_info": {
+              "json_file": "${SCRAPER_OUT_JSON_OUTPUT}",
+              "csv_file": "${SCRAPER_OUT_CSV_OUTPUT:-null}",
+              "log_file": "${SCRAPER_OUT_LOG_FILE}",
+              "file_size_bytes": ${{ steps.analysis.outputs.file_size || 0 }},
+              "record_count": ${{ steps.analysis.outputs.record_count || 0 }}
+            },
+            "configuration": {
+              "include_commits": ${SETUP_INCLUDE_COMMITS},
+              "include_issues": ${SETUP_INCLUDE_ISSUES},
+              "include_pull_requests": ${SETUP_INCLUDE_PULL_REQUESTS},
+              "max_items": ${SETUP_MAX_ITEMS},
+              "output_format": "${SETUP_OUTPUT_FORMAT}",
+              "debug_mode": ${SETUP_DEBUG_MODE}
+            }
+          }
+          EOF
           
           echo "::notice::Metadata generated: ${METADATA_FILE}"
-      
+                
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         if: always()
@@ -593,34 +644,41 @@ EOF
       
       - name: Create job summary
         if: always()
+        env:
+          MATRIX_TARGET: ${{ matrix.target }}
+          SCRAPER_OUT_STATUS: ${{ steps.scraper.outputs.status }}
+          SCRAPER_OUT_JSON_OUTPUT: ${{ steps.scraper.outputs.json_output }}
+          SCRAPER_OUT_CSV_OUTPUT: ${{ steps.scraper.outputs.csv_output }}
+          SCRAPER_OUT_ERROR_CODE: ${{ steps.scraper.outputs.error_code }}
+          SETUP_SCRAPER_MODE: ${{ needs.setup.outputs.scraper_mode }}
         run: |
-          TARGET="${{ matrix.target }}"
-          STATUS="${{ steps.scraper.outputs.status }}"
+          TARGET="${MATRIX_TARGET}"
+          STATUS="${SCRAPER_OUT_STATUS}"
           
           echo "## Scraper Results: ${TARGET}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           
           if [ "${STATUS}" == "success" ]; then
             echo "- **Status**: ✅ Success" >> $GITHUB_STEP_SUMMARY
-            echo "- **JSON Output**: `${{ steps.scraper.outputs.json_output }}`" >> $GITHUB_STEP_SUMMARY
-            if [ -n "${{ steps.scraper.outputs.csv_output }}" ]; then
-              echo "- **CSV Output**: `${{ steps.scraper.outputs.csv_output }}`" >> $GITHUB_STEP_SUMMARY
+            echo "- **JSON Output**: \`${SCRAPER_OUT_JSON_OUTPUT}\`" >> $GITHUB_STEP_SUMMARY
+            if [ -n "${SCRAPER_OUT_CSV_OUTPUT}" ]; then
+              echo "- **CSV Output**: \`${SCRAPER_OUT_CSV_OUTPUT}\`" >> $GITHUB_STEP_SUMMARY
             fi
             echo "- **File Size**: ${{ steps.analysis.outputs.file_size || 'Unknown' }} bytes" >> $GITHUB_STEP_SUMMARY
             echo "- **Records**: ${{ steps.analysis.outputs.record_count || 'Unknown' }}" >> $GITHUB_STEP_SUMMARY
           else
             echo "- **Status**: ❌ Failed" >> $GITHUB_STEP_SUMMARY
-            echo "- **Error Code**: ${{ steps.scraper.outputs.error_code || 'Unknown' }}" >> $GITHUB_STEP_SUMMARY
+            echo "- **Error Code**: ${SCRAPER_OUT_ERROR_CODE:-Unknown}" >> $GITHUB_STEP_SUMMARY
           fi
           
-          echo "- **Target**: `${TARGET}`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Mode**: `${{ needs.setup.outputs.scraper_mode }}`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Run ID**: `${{ needs.setup.outputs.run_id }}`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Target**: \`${TARGET}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Mode**: \`${SETUP_SCRAPER_MODE}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Run ID**: \`${{ needs.setup.outputs.run_id }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- **Timestamp**: $(date -u +"%Y-%m-%d %H:%M:%S UTC")" >> $GITHUB_STEP_SUMMARY
 
-  # ============================================================================
-  # POST-PROCESSING AND AGGREGATION
-  # ============================================================================
+            # ============================================================================
+            # POST-PROCESSING AND AGGREGATION
+            # ============================================================================
   aggregate:
     name: Aggregate Results
     runs-on: ubuntu-latest
@@ -645,6 +703,8 @@ EOF
       
       - name: Aggregate results
         id: aggregate
+        env:
+          SETUP_SCRAPER_MODE: ${{ needs.setup.outputs.scraper_mode }}
         run: |
           echo "::group::Aggregating scraper results"
           
@@ -660,85 +720,94 @@ EOF
           AGGREGATED_FILE="aggregated/all_results_${{ needs.setup.outputs.run_id }}.json"
           
           python3 <<EOF
-import json
-import os
-from pathlib import Path
-from datetime import datetime
+          import json
+          import os
+          from pathlib import Path
+          from datetime import datetime
 
-results = {
-    "aggregation_info": {
-        "run_id": "${{ needs.setup.outputs.run_id }}",
-        "scraper_mode": "${{ needs.setup.outputs.scraper_mode }}",
-        "aggregated_at": datetime.utcnow().isoformat() + "Z",
-        "workflow_run": "${{ github.run_id }}",
-        "total_files": 0,
-        "successful_scrapes": 0,
-        "failed_scrapes": 0
-    },
-    "results": []
-}
+          results = {
+              "aggregation_info": {
+                  "run_id": "${{ needs.setup.outputs.run_id }}",
+                  "scraper_mode": os.environ.get("SETUP_SCRAPER_MODE", ""),
+                  "aggregated_at": datetime.utcnow().isoformat() + "Z",
+                  "workflow_run": "${{ github.run_id }}",
+                  "total_files": 0,
+                  "successful_scrapes": 0,
+                  "failed_scrapes": 0
+              },
+              "results": []
+          }
 
-artifacts_dir = Path("artifacts")
-if artifacts_dir.exists():
-    for json_file in artifacts_dir.glob("**/*.json"):
-        if json_file.name.startswith("metadata_"):
-            continue  # Skip metadata files
-        
-        try:
-            with open(json_file, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-            
-            results["results"].append({
-                "source_file": str(json_file),
-                "data": data
-            })
-            results["aggregation_info"]["successful_scrapes"] += 1
-            
-        except Exception as e:
-            print(f"Error processing {json_file}: {e}")
-            results["aggregation_info"]["failed_scrapes"] += 1
-        
-        results["aggregation_info"]["total_files"] += 1
+          artifacts_dir = Path("artifacts")
+          if artifacts_dir.exists():
+              for json_file in artifacts_dir.glob("**/*.json"):
+                  if json_file.name.startswith("metadata_"):
+                      continue  # Skip metadata files
+                  
+                  try:
+                      with open(json_file, 'r', encoding='utf-8') as f:
+                          data = json.load(f)
+                      
+                      results["results"].append({
+                          "source_file": str(json_file),
+                          "data": data
+                      })
+                      results["aggregation_info"]["successful_scrapes"] += 1
+                      
+                  except Exception as e:
+                      print(f"Error processing {json_file}: {e}")
+                      results["aggregation_info"]["failed_scrapes"] += 1
+                  
+                  results["aggregation_info"]["total_files"] += 1
 
-# Save aggregated results
-with open("${AGGREGATED_FILE}", 'w', encoding='utf-8') as f:
-    json.dump(results, f, indent=2, ensure_ascii=False)
+          # Save aggregated results
+          with open("${AGGREGATED_FILE}", 'w', encoding='utf-8') as f:
+              json.dump(results, f, indent=2, ensure_ascii=False)
 
-print(f"Aggregated {results['aggregation_info']['successful_scrapes']} successful results")
-print(f"Failed to process {results['aggregation_info']['failed_scrapes']} files")
-EOF
+          print(f"Aggregated {results['aggregation_info']['successful_scrapes']} successful results")
+          print(f"Failed to process {results['aggregation_info']['failed_scrapes']} files")
+          EOF
           
           echo "aggregated_file=${AGGREGATED_FILE}" >> $GITHUB_OUTPUT
           echo "::notice::Results aggregated into ${AGGREGATED_FILE}"
           echo "::endgroup::"
-      
+                
       - name: Generate summary report
+        env:
+          SETUP_SCRAPER_MODE: ${{ needs.setup.outputs.scraper_mode }}
+          SETUP_TARGET: ${{ needs.setup.outputs.target }}
+          SETUP_OUTPUT_FORMAT: ${{ needs.setup.outputs.output_format }}
+          SETUP_INCLUDE_COMMITS: ${{ needs.setup.outputs.include_commits }}
+          SETUP_INCLUDE_ISSUES: ${{ needs.setup.outputs.include_issues }}
+          SETUP_INCLUDE_PULL_REQUESTS: ${{ needs.setup.outputs.include_pull_requests }}
+          SETUP_MAX_ITEMS: ${{ needs.setup.outputs.max_items }}
+          SETUP_PARALLEL_EXECUTION: ${{ needs.setup.outputs.parallel_execution }}
         run: |
           REPORT_FILE="aggregated/summary_report_${{ needs.setup.outputs.run_id }}.md"
           
           cat > "${REPORT_FILE}" <<EOF
-# GitHub API Scraper Summary Report
+          # GitHub API Scraper Summary Report
 
-**Run ID**: `${{ needs.setup.outputs.run_id }}`  
-**Execution Time**: $(date -u +"%Y-%m-%d %H:%M:%S UTC")  
-**Workflow**: [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})  
-**Repository**: ${{ github.repository }}  
-**Triggered by**: ${{ github.actor }}  
+          **Run ID**: \`${{ needs.setup.outputs.run_id }}\`  
+          **Execution Time**: $(date -u +"%Y-%m-%d %H:%M:%S UTC")  
+          **Workflow**: [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})  
+          **Repository**: ${{ github.repository }}  
+          **Triggered by**: ${{ github.actor }}  
 
-## Configuration
+          ## Configuration
 
-- **Scraper Mode**: `${{ needs.setup.outputs.scraper_mode }}`
-- **Targets**: `${{ needs.setup.outputs.target }}`
-- **Output Format**: `${{ needs.setup.outputs.output_format }}`
-- **Include Commits**: ${{ needs.setup.outputs.include_commits }}
-- **Include Issues**: ${{ needs.setup.outputs.include_issues }}
-- **Include Pull Requests**: ${{ needs.setup.outputs.include_pull_requests }}
-- **Max Items**: ${{ needs.setup.outputs.max_items }}
-- **Parallel Execution**: ${{ needs.setup.outputs.parallel_execution }}
+          - **Scraper Mode**: \`${SETUP_SCRAPER_MODE}\`
+          - **Targets**: \`${SETUP_TARGET}\`
+          - **Output Format**: \`${SETUP_OUTPUT_FORMAT}\`
+          - **Include Commits**: ${SETUP_INCLUDE_COMMITS}
+          - **Include Issues**: ${SETUP_INCLUDE_ISSUES}
+          - **Include Pull Requests**: ${SETUP_INCLUDE_PULL_REQUESTS}
+          - **Max Items**: ${SETUP_MAX_ITEMS}
+          - **Parallel Execution**: ${SETUP_PARALLEL_EXECUTION}
 
-## Results
+          ## Results
 
-EOF
+          EOF
           
           # Add job results to report
           echo "| Target | Status | Output Files |" >> "${REPORT_FILE}"
@@ -749,7 +818,7 @@ EOF
           echo "| Results will be populated based on job outcomes | - | - |" >> "${REPORT_FILE}"
           
           echo "::notice::Summary report generated: ${REPORT_FILE}"
-      
+                
       - name: Upload aggregated results
         uses: actions/upload-artifact@v4
         with:
@@ -792,7 +861,7 @@ EOF
             echo "status_text=Failed" >> $GITHUB_OUTPUT
             echo "status_color=danger" >> $GITHUB_OUTPUT
           fi
-      
+                
       - name: Send email notification
         if: needs.setup.outputs.notification_email != ''
         continue-on-error: true
@@ -890,6 +959,10 @@ EOF
       - name: Create issue on failure
         if: steps.status.outputs.overall_status == 'failure'
         uses: actions/github-script@v7
+        env:
+          SETUP_SCRAPER_MODE: ${{ needs.setup.outputs.scraper_mode }}
+          SETUP_TARGET: ${{ needs.setup.outputs.target }}
+          SETUP_OUTPUT_FORMAT: ${{ needs.setup.outputs.output_format }}
         with:
           github-token: ${{ github.token }}
           script: |
@@ -897,15 +970,15 @@ EOF
             const body = `
             ## Scraper Failure Report
             
-            **Run ID**: `${{ needs.setup.outputs.run_id }}`
+            **Run ID**: \`${{ needs.setup.outputs.run_id }}\`
             **Workflow**: [View Run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
             **Triggered by**: @${{ github.actor }}
             **Timestamp**: ${new Date().toISOString()}
             
             ### Configuration
-            - **Scraper Mode**: `${{ needs.setup.outputs.scraper_mode }}`
-            - **Targets**: `${{ needs.setup.outputs.target }}`
-            - **Output Format**: `${{ needs.setup.outputs.output_format }}`
+            - **Scraper Mode**: \`${process.env.SETUP_SCRAPER_MODE}\`
+            - **Targets**: \`${process.env.SETUP_TARGET}\`
+            - **Output Format**: \`${process.env.SETUP_OUTPUT_FORMAT}\`
             
             ### Job Results
             - **Setup**: ${{ needs.setup.result }}
@@ -929,21 +1002,26 @@ EOF
               body: body,
               labels: ['bug', 'scraper-failure', 'automated']
             });
-      
+                  
       - name: Update job summary
         if: always()
+        env:
+          SETUP_SCRAPER_MODE: ${{ needs.setup.outputs.scraper_mode }}
+          SETUP_TARGET: ${{ needs.setup.outputs.target }}
+          SETUP_OUTPUT_FORMAT: ${{ needs.setup.outputs.output_format }}
+          SETUP_PARALLEL_EXECUTION: ${{ needs.setup.outputs.parallel_execution }}
         run: |
           echo "# ${{ steps.status.outputs.status_emoji }} GitHub API Scraper Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Overall Status**: ${{ steps.status.outputs.status_text }}" >> $GITHUB_STEP_SUMMARY
-          echo "**Run ID**: `${{ needs.setup.outputs.run_id }}`" >> $GITHUB_STEP_SUMMARY
+          echo "**Run ID**: \`${{ needs.setup.outputs.run_id }}\`" >> $GITHUB_STEP_SUMMARY
           echo "**Execution Time**: $(date -u +"%Y-%m-%d %H:%M:%S UTC")" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "## Configuration" >> $GITHUB_STEP_SUMMARY
-          echo "- **Scraper Mode**: `${{ needs.setup.outputs.scraper_mode }}`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Targets**: `${{ needs.setup.outputs.target }}`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Output Format**: `${{ needs.setup.outputs.output_format }}`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Parallel Execution**: ${{ needs.setup.outputs.parallel_execution }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Scraper Mode**: \`${SETUP_SCRAPER_MODE}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Targets**: \`${SETUP_TARGET}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Output Format**: \`${SETUP_OUTPUT_FORMAT}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Parallel Execution**: ${SETUP_PARALLEL_EXECUTION}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "## Job Results" >> $GITHUB_STEP_SUMMARY
           echo "| Job | Status | Duration |" >> $GITHUB_STEP_SUMMARY
