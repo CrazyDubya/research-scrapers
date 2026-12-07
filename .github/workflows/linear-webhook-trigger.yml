@@ -78,7 +78,7 @@ jobs:
           echo "::notice::Valid webhook data received"
                 
       - name: Trigger research scraper workflow
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           PARSE_OUT_SCRAPER_TYPE: ${{ steps.parse.outputs.scraper_type }}
           PARSE_OUT_TARGET: ${{ steps.parse.outputs.target }}
