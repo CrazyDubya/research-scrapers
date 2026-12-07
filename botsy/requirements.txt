@@ -44,7 +44,7 @@ espn-api>=1.0.1
 selenium>=4.11.0
 
 # Health & Medical
-biopython>=1.81
+biopython>=1.88
 
 # Additional specialized libraries
 # GitHub API
