@@ -960,7 +960,7 @@ jobs:
       
       - name: Create issue on failure
         if: steps.status.outputs.overall_status == 'failure'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           SETUP_SCRAPER_MODE: ${{ needs.setup.outputs.scraper_mode }}
           SETUP_TARGET: ${{ needs.setup.outputs.target }}
