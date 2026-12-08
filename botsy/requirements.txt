@@ -19,7 +19,7 @@ crossref-commons>=0.0.7
 
 # Finance & Markets
 yfinance>=1.7.0
-alpha-vantage>=2.3.0
+alpha-vantage>=3.0.0
 pandas-datareader>=0.10.0
 
 # Technology & Software
