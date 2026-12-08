@@ -26,7 +26,7 @@ loguru>=0.7.0
 
 # PDF processing for ArXiv scraper
 PyPDF2>=3.0.0
-pdfplumber>=0.10.0
+pdfplumber>=0.11.11
 pdfminer.six>=20221105
 
 # Progress tracking and resource monitoring
