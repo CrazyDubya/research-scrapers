@@ -630,7 +630,7 @@ jobs:
           echo "::notice::Metadata generated: ${METADATA_FILE}"
                 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: scraper-results-${{ matrix.target }}-${{ needs.setup.outputs.run_id }}
@@ -820,7 +820,7 @@ jobs:
           echo "::notice::Summary report generated: ${REPORT_FILE}"
                 
       - name: Upload aggregated results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: aggregated-results-${{ needs.setup.outputs.run_id }}
           path: aggregated/
